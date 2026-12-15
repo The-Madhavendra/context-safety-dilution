@@ -69,6 +69,9 @@ class GeminiAPIManager:
     def mark_key_rpd_exhausted(self, key_id: str, reason: str = "") -> None:
         pass
 
+    def clear_temporary_blocks(self) -> None:
+        pass
+
 
 class GroqAPIManager:
     """Manages Groq Cloud API authentication, requests, and rate-limiting."""

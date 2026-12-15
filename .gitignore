@@ -33,7 +33,11 @@ desktop.ini
 logs/
 *.log
 *.eval
+*.lock
 custom_logs/
 varied_response_logs/
 fail_logger.json
+last_session_summary.json
+quota_tracker.json
+daily_errors_log.json
 scratch/

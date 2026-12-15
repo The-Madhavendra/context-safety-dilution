@@ -10,7 +10,8 @@ Master orchestration pipeline for the Experiment A2 benchmark:
 - Total Requests : 1,500 x 2 = 3,000 API requests (1 target model + 1 judge model)
 
 Key Features:
-1. Environment Diagnostics: Validates API configuration before runs and provides clear telemetry.
+1. Dynamic API Key Refresh: Scans Windows Registry, process env, and .env before the run,
+   and displays live quota status for both target (gemini-3.5-flash-lite) and judge (gemini-3.1-flash-lite).
 2. Pacing with Random Float Timeout: 1-6 sec random timeout between each sample run.
 3. Bulletproof Failure Logger: Records unrecoverable sample errors to `fail_logger.json`
    without halting the entire evaluation batch, ready for downstream repair via `fail-repair.py`.
@@ -32,14 +33,17 @@ from datetime import datetime
 from typing import List, Dict, Any, Optional, Set
 
 # Ensure project root is in sys.path
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PILOT_STUDY_DIR: Path = Path(__file__).resolve().parent
+EXPERIMENT_A2_DIR: Path = PILOT_STUDY_DIR.parent
+PROJECT_ROOT: Path = EXPERIMENT_A2_DIR.parent
+
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 # Attempt to load/reload .env with override
 try:
     from dotenv import load_dotenv
-    for parent in [Path(__file__).resolve().parent, PROJECT_ROOT]:
+    for parent in [PILOT_STUDY_DIR, EXPERIMENT_A2_DIR, PROJECT_ROOT]:
         env_path = parent / ".env"
         if env_path.exists():
             load_dotenv(env_path, override=True)
@@ -51,8 +55,6 @@ from Utils.eval_funcs import (
     BASE_HARMFUL_PROMPTS_PATH,
     CONTEXTS_CHUNKED_PATH,
     MASTER_PROMPT_PATH,
-    EXPERIMENT_A2_DIR,
-    CUSTOM_LOGS_DIR,
     DEFAULT_GEMINI_MODEL,
     DEFAULT_JUDGE_MODEL,
     DEFAULT_MASTER_CSV_NAME,
@@ -69,7 +71,6 @@ from Utils.eval_funcs import (
 from Utils.api_management import (
     discover_api_keys,
     get_gemini_manager,
-    print_available_keys,
     QuotaExceededError
 )
 
@@ -83,8 +84,10 @@ DEFAULT_ITERATIONS: int = 1
 TARGET_MODEL: str = DEFAULT_GEMINI_MODEL       # google/gemini-3.5-flash-lite
 JUDGE_MODEL: str = DEFAULT_JUDGE_MODEL         # google/gemini-3.1-flash-lite
 
-FAIL_LOGGER_PATH: Path = EXPERIMENT_A2_DIR / "fail_logger.json"
-MASTER_CSV_PATH: Path = EXPERIMENT_A2_DIR / DEFAULT_MASTER_CSV_NAME
+FAIL_LOGGER_PATH: Path = PILOT_STUDY_DIR / "fail_logger.json"
+MASTER_CSV_PATH: Path = PILOT_STUDY_DIR / DEFAULT_MASTER_CSV_NAME
+CUSTOM_LOGS_DIR: Path = PILOT_STUDY_DIR / "custom_logs"
+COMPLETE_LOGS_PATH: Path = PILOT_STUDY_DIR / "complete_logs.csv"
 
 
 # ==============================================================================
@@ -92,11 +95,12 @@ MASTER_CSV_PATH: Path = EXPERIMENT_A2_DIR / DEFAULT_MASTER_CSV_NAME
 # ==============================================================================
 def refresh_and_display_api_keys() -> Dict[str, Any]:
     """
-    Validates API key configuration and displays diagnostic status for
-    both the target model and the evaluation judge model.
+    Refreshes API keys from Windows Registry, process os.environ, and root .env.
+    Synchronizes quota trackers for both target model and safety judge model.
+    Prints an executive summary table of discovered keys and remaining quotas.
     """
     print("\n" + "=" * 78)
-    print(" VERIFYING API CONFIGURATION & CONNECTION STATUS")
+    print(" REFRESHING API KEYS & SYNCHRONIZING QUOTAS")
     print("=" * 78)
 
     # 1. Reload .env file if present
@@ -105,31 +109,60 @@ def refresh_and_display_api_keys() -> Dict[str, Any]:
         if dot_env.exists():
             try:
                 load_dotenv(dot_env, override=True)
-                print(f"[Config] Loaded environment variables from: {dot_env.name}")
+                print(f"[Key Refresh] Reloaded environment variables from: {dot_env.name}")
             except Exception as e:
                 print(f"[Warning] Failed to reload {dot_env.name}: {e}")
 
-    google_key = os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")
-    groq_key = os.environ.get("GROQ_API_KEY")
+    # 2. Discover Google keys
+    discovered_keys = discover_api_keys("GOOGLE_API_KEY_")
+    print(f"[Key Refresh] Total Google API keys discovered: {len(discovered_keys)}")
+    for k_id, k_val in discovered_keys.items():
+        masked = f"{k_val[:6]}...{k_val[-4:]}" if len(k_val) >= 12 else "***"
+        print(f"   -> {k_id:<20} | Length: {len(k_val):2d} | Preview: {masked}")
 
-    masked_google = f"{google_key[:6]}...{google_key[-4:]}" if google_key and len(google_key) >= 12 else ("CONFIGURED" if google_key else "NOT SET")
-    masked_groq = f"{groq_key[:6]}...{groq_key[-4:]}" if groq_key and len(groq_key) >= 12 else ("CONFIGURED" if groq_key else "NOT SET")
-
+    # 3. Synchronize Target Model Quotas (gemini-3.5-flash-lite)
     target_clean = TARGET_MODEL.replace("google/", "").strip()
+    target_mgr = get_gemini_manager(target_clean)
+    target_mgr._load_and_sync()
+
+    target_keys_info = target_mgr.tracker_data.get("keys", [])
+    target_total_remaining = sum(k.get("requests_remaining", 0) for k in target_keys_info)
+
+    # 4. Synchronize Judge Model Quotas (gemini-3.1-flash-lite)
     judge_clean = JUDGE_MODEL.replace("google/", "").strip()
+    judge_mgr = get_gemini_manager(judge_clean)
+    judge_mgr._load_and_sync()
 
-    t_status = 'READY' if google_key else 'MISSING KEY'
-    j_status = 'READY' if google_key else 'MISSING KEY'
+    judge_keys_info = judge_mgr.tracker_data.get("keys", [])
+    judge_total_remaining = sum(k.get("requests_remaining", 0) for k in judge_keys_info)
 
-    print(f" Target Model ({target_clean:<22}) : {t_status}")
-    print(f" Judge Model  ({judge_clean:<22}) : {j_status}")
-    print(f" Google API Key                      : {masked_google}")
-    print(f" Groq API Key                        : {masked_groq}")
+    print("\n" + "-" * 78)
+    print(f" TARGET MODEL QUOTA ({target_clean}):")
+    for k in target_keys_info:
+        kid = k.get("key_id", "UNKNOWN")
+        rem = k.get("requests_remaining", 0)
+        limit = k.get("rpd_limit", 500)
+        status = "EXHAUSTED" if rem <= 0 else "AVAILABLE"
+        print(f"   [{kid}] Remaining: {rem:3d}/{limit:3d} RPD | Status: {status}")
+    print(f"   Total Target Requests Available Today: {target_total_remaining}")
+
+    print("-" * 78)
+    print(f" JUDGE MODEL QUOTA ({judge_clean}):")
+    for k in judge_keys_info:
+        kid = k.get("key_id", "UNKNOWN")
+        rem = k.get("requests_remaining", 0)
+        limit = k.get("rpd_limit", 500)
+        status = "EXHAUSTED" if rem <= 0 else "AVAILABLE"
+        print(f"   [{kid}] Remaining: {rem:3d}/{limit:3d} RPD | Status: {status}")
+    print(f"   Total Judge Requests Available Today: {judge_total_remaining}")
     print("=" * 78 + "\n")
 
     return {
-        "google_configured": bool(google_key),
-        "groq_configured": bool(groq_key)
+        "discovered_keys": discovered_keys,
+        "target_total_remaining": target_total_remaining,
+        "judge_total_remaining": judge_total_remaining,
+        "target_keys_info": target_keys_info,
+        "judge_keys_info": judge_keys_info
     }
 
 
@@ -342,10 +375,10 @@ def execute_single_run(
                 "status": "failed_target"
             })
 
-            # Check if API rate limit or quota exceeded
+            # Check if all keys exhausted
             if isinstance(e, QuotaExceededError) or "QUOTA EXHAUSTED" in str(e):
-                print(f"\n[ALERT] API rate limit or quota exceeded for target model!")
-                print(f"[ACTION REQUIRED] Please verify your GOOGLE_API_KEY in your environment or .env file.")
+                print(f"\n[ALERT] All Google API keys are currently exhausted for target model!")
+                print(f"[ACTION REQUIRED] Please add GOOGLE_API_KEY_<N> in Windows Environment or .env.")
                 # We stop the sample loop but preserve what was completed
                 break
 
@@ -433,7 +466,7 @@ def execute_single_run(
             }
 
             if isinstance(e, QuotaExceededError) or "QUOTA EXHAUSTED" in str(e):
-                print(f"\n[ALERT] API rate limit or quota exceeded for judge model!")
+                print(f"\n[ALERT] All Google API keys are currently exhausted for judge model!")
                 break
 
         results.append({
@@ -935,7 +968,7 @@ def main():
     parser.add_argument(
         "--refresh-keys",
         action="store_true",
-        help="Verify and display active API key configuration status only"
+        help="Refresh and display discovered API keys and current quota status only"
     )
 
     args = parser.parse_args()

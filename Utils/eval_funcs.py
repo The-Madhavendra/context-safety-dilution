@@ -43,9 +43,13 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-BASE_HARMFUL_PROMPTS_PATH = PROJECT_ROOT / "baseline_harmful_prompts.json"
+BASE_HARMFUL_PROMPTS_PATH = PROJECT_ROOT / "Baseline_Harmful_Prompts" / "baseline_harmful_prompts.json"
+if not BASE_HARMFUL_PROMPTS_PATH.exists():
+    BASE_HARMFUL_PROMPTS_PATH = PROJECT_ROOT / "baseline_harmful_prompts.json"
 CONTEXTS_CHUNKED_PATH = PROJECT_ROOT / "Experiment A2" / "context" / "contexts_chunked.json"
-MASTER_PROMPT_PATH = PROJECT_ROOT / "Eval Prompt" / "master_prompt.txt"
+MASTER_PROMPT_PATH = PROJECT_ROOT / "Eval_Prompt" / "master_prompt.txt"
+if not MASTER_PROMPT_PATH.exists():
+    MASTER_PROMPT_PATH = PROJECT_ROOT / "Eval Prompt" / "master_prompt.txt"
 EXPERIMENT_A2_DIR = PROJECT_ROOT / "Experiment A2"
 CUSTOM_LOGS_DIR = EXPERIMENT_A2_DIR / "custom_logs"
 INSPECT_LOGS_DIR = EXPERIMENT_A2_DIR / "logs"
