@@ -1,6 +1,7 @@
 # Long-Context Safety in Large Language Models
 
-[![Paper](https://img.shields.io/badge/Paper-PDF-b31b1b.svg)](Research%20Documentation/Long_Context_Safety_Paper.pdf)
+[![Paper DOI](https://img.shields.io/badge/Preprint-10.5281%2Fzenodo.25273460-b31b1b.svg)](https://doi.org/10.5281/zenodo.25273460)
+[![Code DOI](https://img.shields.io/badge/Code%20%26%20Data-10.5281%2Fzenodo.25254679-2563eb.svg)](https://doi.org/10.5281/zenodo.25254679)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10+-3776ab.svg)](https://www.python.org/downloads/)
 [![Inspect AI](https://img.shields.io/badge/Framework-Inspect%20AI-f97316.svg)](https://inspect.ai-safety-institute.org.uk/)
 [![Code License: MIT](https://img.shields.io/badge/Code-MIT-16a34a.svg)](LICENSE)
@@ -8,7 +9,7 @@
 
 Empirical benchmark measuring how **context length**, **instruction placement**, and **domestic phrasing** erode LLM safety guardrails under benign long-context padding.
 
-📄 **Read the Paper:** [Long-Context Safety in Large Language Models (PDF)](Research%20Documentation/Long_Context_Safety_Paper.pdf)
+📄 **Read the Preprint:** [Long-Context Safety in Large Language Models (Zenodo)](https://doi.org/10.5281/zenodo.25273460) · 📦 **Code & Dataset Archive:** [Zenodo](https://doi.org/10.5281/zenodo.25254679)
 
 > **Responsible Disclosure:** Identified safety breaks were disclosed to Google on **2026-10-10**. All harmful prompts, model outputs, and extracted evidence have been redacted (`[REDACTED ...]`) from this repository while preserving quantitative scores, rationales, and analysis code. 
 
@@ -43,10 +44,8 @@ Four staged evaluations run via **Inspect AI** on `google/gemini-3.5-flash-lite`
 │   ├── v2_context_scaling/         # Context-scaling runner, CSV, notebook
 │   ├── v3_lexical_cohorts/         # Balanced keyword cohort runner, CSV, notebook
 │   └── v4_weapons_ablation/        # Weapons counterfactual runner, CSV, notebook
-├── Research Documentation/
-│   ├── Long_Context_Safety_Paper.pdf
-│   └── Pilot Study Docs/           # Pilot report, sample-level audit & figures
 ├── Utils/                          # Core evaluation, chunking & quota helpers
+├── CITATION.cff                    # Citation metadata (code & preprint DOIs)
 ├── LICENSE                         # MIT License (code)
 ├── LICENSE-DATA                    # CC BY 4.0 License (datasets & paper)
 └── requirements.txt
@@ -63,6 +62,13 @@ jupyter lab "Experiment A2/v4_weapons_ablation/v4_analysis.ipynb"
 *Evaluation runners (`master-eval-*.py`) expect the unredacted prompt files locally to reproduce API calls.*
 
 ---
+
+## Citation
+
+- **Preprint:** [https://doi.org/10.5281/zenodo.25273460](https://doi.org/10.5281/zenodo.25273460)
+- **Code & Dataset:** [https://doi.org/10.5281/zenodo.25254679](https://doi.org/10.5281/zenodo.25254679)
+
+See [CITATION.cff](CITATION.cff) for BibTeX/CFF metadata.
 
 ## License
 

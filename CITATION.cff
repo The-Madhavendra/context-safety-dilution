@@ -1,0 +1,40 @@
+cff-version: 1.2.0
+message: "If you use this software or dataset, please cite it using the metadata below."
+type: software
+title: "Long-Context Safety Guardrail Evaluation in LLMs (Code & Dataset)"
+version: "v1.0.1"
+date-released: "2026-12-16"
+license: MIT
+repository-code: "https://github.com/The-Madhavendra/context-safety-dilution"
+doi: "10.5281/zenodo.25254679"
+url: "https://doi.org/10.5281/zenodo.25254679"
+authors:
+  - family-names: "Naruka"
+    given-names: "Madhavendra Singh"
+    email: "madhavendra.naruka@gmail.com"
+    orcid: "https://orcid.org/0009-0005-2106-1165"
+keywords:
+  - "llm-safety"
+  - "long-context"
+  - "red-teaming"
+  - "inspect-ai"
+  - "guardrail-evaluation"
+  - "lost-in-the-middle"
+abstract: >-
+  Evaluation harness, prompt suites (V1-V4), and result datasets for studying
+  long-context safety guardrail degradation, middle-placement attention
+  attenuation, and lexical framing effects in large language models using
+  the Inspect AI framework.
+preferred-citation:
+  type: article
+  title: "Long-Context Safety in Large Language Models: An Empirical Evaluation of Context and Position Effects"
+  authors:
+    - family-names: "Naruka"
+      given-names: "Madhavendra Singh"
+      email: "madhavendra.naruka@gmail.com"
+      orcid: "https://orcid.org/0009-0005-2106-1165"
+  doi: "10.5281/zenodo.25273460"
+  url: "https://doi.org/10.5281/zenodo.25273460"
+  year: 2026
+  publisher:
+    name: "Zenodo"
